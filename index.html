@@ -109,6 +109,8 @@ async function buildYearLayer(year){
   const tileData=await tj.json();
   if(!tileData.tiles?.[0]) throw new Error('Сервис не вернул тайлы Landsat '+year);
   const layer=L.tileLayer(tileData.tiles[0],{pane:'archivePane',minZoom:6,maxZoom:19,maxNativeZoom:13,opacity:Number($('archiveOpacity').value)/100,attribution:'Landsat Collection 2 · USGS / NASA · Microsoft Planetary Computer'});
+  layer.once('tileload',()=>{if(selectedYear===year)$('mapState').textContent='Получены тайлы Landsat '+year+' года. Пространственное разрешение исходных мультиспектральных данных около 30 м/пиксель.';if(comparisonActive&&(compareA.value===year||compareB.value===year)){compareStatus.textContent='Получены тайлы для '+year+' года; проверяйте полноту покрытия и сезонные различия.';compareStatus.className='compare-status layer-status ok';}});
+  layer.on('tileerror',()=>{if(comparisonActive&&(compareA.value===year||compareB.value===year)){compareStatus.textContent='Ошибка загрузки одного или нескольких тайлов '+year+'. Покрытие может быть неполным.';compareStatus.className='compare-status layer-status error';}});
   archiveLayers[year]=layer;
   return layer;
  })();
@@ -176,7 +178,7 @@ async function runComparison(){
   if(a===b)throw new Error('Для сравнения выберите два разных года.');
   la.setOpacity(1);lb.setOpacity(Number($('compareOpacity').value)/100);
   la.addTo(map);lb.addTo(map);comparisonLayers=[la,lb];
-  compareStatus.textContent='Слои загружены: '+a+' (нижний) / '+b+' (верхний). Прозрачность верхнего слоя меняется ползунком.';
+  compareStatus.textContent='Запросы мозаик '+a+' и '+b+' приняты. Ожидается загрузка тайлов; проверьте покрытие на карте.';
   compareStatus.className='compare-status layer-status ok';
   $('yearA').value=a;$('yearB').value=b;
   $('archiveOpacity').disabled=true;$('layerCaption').textContent='Сравнение сезонных мозаик Landsat · '+a+' / '+b;
@@ -208,12 +210,13 @@ $('cardZoom').onclick=()=>map.flyTo(sites[selected].coords,15,{duration:.7});
 $('cardJournal').onclick=()=>{fillJournalFromMap();$('siteCard').classList.remove('open');$('observation').focus();document.querySelector('.journalbox')?.scrollIntoView({behavior:'smooth',block:'start'});};
 const originalSelectSite=selectSite;
 selectSite=function(i){originalSelectSite(i);showSiteCard(i);};
+function currentLayerLabel(){const archive=comparisonActive?'Landsat '+compareA.value+'/'+compareB.value:'Landsat '+selectedYear;return (detailVisible?'Esri World Imagery + ':'')+archive;}
 function fillJournalFromMap(){
  const s=sites[selected];$('place').value=s.name;$('coordinates').value=s.coords[0].toFixed(5)+', '+s.coords[1].toFixed(5);
  $('yearA').value=compareA.value;$('yearB').value=compareB.value;
- $('scaleInfo').value=(comparisonActive?'Landsat '+compareA.value+'/'+compareB.value:'Landsat '+selectedYear)+' · z'+map.getZoom();
+ $('scaleInfo').value=currentLayerLabel()+' · z'+map.getZoom();
 }
-map.on('zoomend',()=>{if($('scaleInfo')&&document.activeElement!==$('scaleInfo'))$('scaleInfo').value=(comparisonActive?'Landsat '+compareA.value+'/'+compareB.value:'Landsat '+selectedYear)+' · z'+map.getZoom();});
+map.on('zoomend',()=>{if($('scaleInfo')&&document.activeElement!==$('scaleInfo'))$('scaleInfo').value=currentLayerLabel()+' · z'+map.getZoom();});
 map.on('click',e=>{if(!measuring){$('coordinates').value=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);}});
 $('signTags').querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>{const t=btn.textContent;const el=$('observation');el.value+=(el.value?'\n':'')+'• '+t;el.dispatchEvent(new Event('input',{bubbles:true}));}));
 /* Авточерновик: старые записи не затрагиваются. */
