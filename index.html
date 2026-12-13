@@ -50,7 +50,7 @@
 const $=id=>document.getElementById(id);
 const mapCenter=[52.9707,36.0644];
 const regionBounds=L.latLngBounds([52.05,34.75],[53.85,38.15]);
-const map=L.map('map',{center:mapCenter,zoom:11,minZoom:6,maxZoom:19,zoomControl:true,preferCanvas:true,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
+const map=L.map('map',{center:mapCenter,zoom:11,minZoom:6,maxZoom:19,zoomControl:false,preferCanvas:true,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
 map.createPane('archivePane');map.getPane('archivePane').style.zIndex=350;
 map.createPane('labelsPane');map.getPane('labelsPane').style.zIndex=460;map.getPane('labelsPane').style.pointerEvents='none';
 let archiveLayers={};
@@ -58,7 +58,6 @@ let loadingYears={};
 const PC_DATA='https://planetarycomputer.microsoft.com/api/data/v1';
 const detailBase=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{minZoom:1,maxZoom:19,maxNativeZoom:19,attribution:'Esri World Imagery'});
 const labelsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.95});
-const roadsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.85});
 L.control.scale({metric:true,imperial:false}).addTo(map);
 const sites=[
 {name:'Орёл · центральная часть',coords:[52.9707,36.0644],note:'Городская территория'},
@@ -82,15 +81,13 @@ const markerLayer=L.layerGroup().addTo(map);
 
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function addSites(){markerLayer.clearLayers();sites.forEach((s,i)=>L.circleMarker(s.coords,{radius:i===selected?8:6,color:'#fffdf7',weight:2,fillColor:i===selected?'#c49d56':'#38583e',fillOpacity:1}).bindPopup('<b>'+esc(s.name)+'</b><br>'+esc(s.note)+'<br><small>Кандидатный участок для визуальной проверки</small>').addTo(markerLayer));}
+function addSites(){markerLayer.clearLayers();sites.forEach((s,i)=>{const marker=L.circleMarker(s.coords,{radius:i===selected?8:6,color:'#fffdf7',weight:2,fillColor:i===selected?'#c49d56':'#38583e',fillOpacity:1}).addTo(markerLayer);marker.on('click',()=>showSiteCard(i));});}
 function renderSiteList(){$('siteList').innerHTML=sites.map((s,i)=>'<button class="site '+(i===selected?'selected':'')+'" data-site="'+i+'"><span>'+esc(s.name)+'<small>'+esc(s.note)+'</small></span><span class="pill">Перейти ↗</span></button>').join('');document.querySelectorAll('[data-site]').forEach(b=>b.addEventListener('click',()=>selectSite(+b.dataset.site)));}
 function fillPlaces(){const old=$('place').value;$('place').innerHTML=sites.map(s=>'<option>'+esc(s.name)+'</option>').join('');if(sites.some(s=>s.name===old))$('place').value=old;}
-function selectSite(i){selected=i;map.flyTo(sites[i].coords,14,{duration:.7});addSites();renderSiteList();$('place').value=sites[i].name;}
-detailBase.addTo(map);labelsLayer.addTo(map);roadsLayer.addTo(map);
-let detailVisible=true;let selectedYear='2010';
-const yearSelect=$('yearSelect');
-for(let y=1984;y<=2024;y++){if(y===2012)continue;const option=document.createElement('option');option.value=String(y);option.textContent=String(y);yearSelect.appendChild(option);}
-yearSelect.value='2010';
+function selectSite(i){selected=i;map.flyTo(sites[i].coords,16,{duration:.7});addSites();renderSiteList();showSiteCard(i);$('place').value=sites[i].name;}
+detailBase.addTo(map);labelsLayer.addTo(map);
+let detailVisible=true;
+const YEAR_A='2008',YEAR_B='2024';
 async function buildYearLayer(year){
  if(archiveLayers[year]) return archiveLayers[year];
  if(loadingYears[year]) return loadingYears[year];
@@ -115,37 +112,13 @@ async function buildYearLayer(year){
   if(!tj.ok) throw new Error('Не удалось получить тайлы Landsat '+year);
   const tileData=await tj.json();
   if(!tileData.tiles?.[0]) throw new Error('Сервис не вернул тайлы Landsat '+year);
-  const layer=L.tileLayer(tileData.tiles[0],{pane:'archivePane',minZoom:6,maxZoom:19,maxNativeZoom:13,opacity:Number($('archiveOpacity').value)/100,attribution:'Landsat Collection 2 · USGS / NASA · Microsoft Planetary Computer'});
-  layer.once('tileload',()=>{if(selectedYear===year)$('mapState').textContent='Получены тайлы Landsat '+year+' года. Пространственное разрешение исходных мультиспектральных данных около 30 м/пиксель.';if(comparisonActive&&(compareA.value===year||compareB.value===year)){compareStatus.textContent='Получены тайлы для '+year+' года; проверяйте полноту покрытия и сезонные различия.';compareStatus.className='compare-status layer-status ok';}});
-  layer.on('tileerror',()=>{if(comparisonActive&&(compareA.value===year||compareB.value===year)){compareStatus.textContent='Ошибка загрузки одного или нескольких тайлов '+year+'. Покрытие может быть неполным.';compareStatus.className='compare-status layer-status error';}});
+  const layer=L.tileLayer(tileData.tiles[0],{pane:'archivePane',minZoom:6,maxZoom:19,maxNativeZoom:13,opacity:.55,updateWhenIdle:true,keepBuffer:3,attribution:'Landsat Collection 2 · USGS / NASA · Microsoft Planetary Computer'});
   archiveLayers[year]=layer;
   return layer;
  })();
  try{return await loadingYears[year];}finally{delete loadingYears[year];}
 }
-async function setYear(year){
- selectedYear=year;
- yearSelect.value=year;
- $('year24Btn').classList.toggle('active',year==='2024');
- Object.entries(archiveLayers).forEach(([key,layer])=>{if(key!==year&&map.hasLayer(layer))map.removeLayer(layer);});
- $('layerCaption').textContent='Загружается архив Landsat · '+year+' год…';
- $('mapState').textContent='Запрос архивных сцен за май–сентябрь '+year+' года…';
- try{
-  const layer=await buildYearLayer(year);
-  if(selectedYear!==year)return;
-  layer.addTo(map);
-  $('layerCaption').textContent='Landsat Collection 2 · сезонная мозаика '+year+' года';
-  $('mapState').textContent='Загружена мозаика Landsat за май–сентябрь '+year+' года · облачность сцен до 50%.';
- }catch(error){
-  $('mapState').textContent='Ошибка загрузки '+year+': '+error.message;
-  $('layerCaption').textContent='Не удалось загрузить архив '+year;
-  console.error(error);
- }
- setTimeout(()=>map.invalidateSize({pan:false}),80);
-}
-yearSelect.onchange=()=>setYear(yearSelect.value);$('year24Btn').onclick=()=>setYear('2024');
-$('detailBtn').onclick=()=>{detailVisible=!detailVisible;if(detailVisible){detailBase.addTo(map);$('detailBtn').classList.add('active');}else{map.removeLayer(detailBase);$('detailBtn').classList.remove('active');}};
-$('archiveOpacity').oninput=()=>Object.values(archiveLayers).forEach(layer=>layer.setOpacity(Number($('archiveOpacity').value)/100));
+$('detailBtn').onclick=()=>{detailVisible=!detailVisible;if(detailVisible){detailBase.addTo(map);labelsLayer.addTo(map);$('detailBtn').classList.add('active');$('detailBtn').setAttribute('aria-pressed','true');}else{map.removeLayer(detailBase);map.removeLayer(labelsLayer);$('detailBtn').classList.remove('active');$('detailBtn').setAttribute('aria-pressed','false');}};
 $('zoomInBtn').onclick=()=>map.zoomIn(1);$('zoomOutBtn').onclick=()=>map.zoomOut(1);
 map.on('mousemove',e=>{$('coordsRead').textContent=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);});
 map.on('click',e=>{if(measuring)addMeasurePoint(e.latlng);});
