@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#26382d"><meta name="description" content="Детальная спутниковая карта Орловской области с архивными слоями Sentinel-2 за 2016 и 2024 годы.">
+<meta name="theme-color" content="#26382d"><meta name="description" content="Архивные спутниковые мозаики Landsat для сравнения Орловской области в 2008 и 2024 годах.">
 <title>Орёл: взгляд из космоса</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -13,18 +13,18 @@
 </style>
 </head>
 <body>
-<header class="top"><div class="topline"><div class="brand">Учебно-исследовательский атлас · Орловская область</div><div class="status">ПРОТОТИП · 2016 / 2024</div></div><div class="hero"><div><h1>Орёл: взгляд<br>из космоса</h1><p>Переключайте реальные архивные мозаики Sentinel‑2: 2016 и 2024 годы.</p></div></div></div></header>
+<header class="top"><div class="topline"><div class="brand">Учебно-исследовательский атлас · Орловская область</div><div class="status">LANDSAT · 2008 / 2024</div></div><div class="hero"><div><h1>Орёл: взгляд<br>из космоса</h1><p>Сравнение архивных спутниковых данных Landsat: 2008 и 2024 годы.</p></div></div></div></header>
 <main><section class="layout">
-<div class="mapcard"><div class="maphead"><div><strong>Спутниковая карта</strong><br><span id="layerCaption">Детальная спутниковая основа · выберите год снимков</span></div><div class="maptools"><div class="mode-tabs"><button class="btn active" id="year16Btn">2016</button><button class="btn" id="year24Btn">2024</button></div><button class="btn" id="locateBtn">Моё положение</button><button class="btn" id="homeBtn">Вся область</button><button class="btn" id="fullBtn">На весь экран</button></div></div>
-<div id="map" data-mode="detail" data-left-label=""></div><div class="mapfoot"><span>Sentinel‑2: около 10 м/пиксель · максимальный масштаб соответствует исходному разрешению.</span><span id="mapState">Карта готова · <span class="coordread" id="coordsRead">—</span></span></div></div>
+<div class="mapcard"><div class="maphead"><div><strong>Спутниковая карта</strong><br><span id="layerCaption">Архив Landsat · загрузка сезонной мозаики</span></div><div class="maptools"><div class="mode-tabs"><button class="btn active" id="year08Btn">2008</button><button class="btn" id="year24Btn">2024</button></div><button class="btn" id="locateBtn">Моё положение</button><button class="btn" id="homeBtn">Вся область</button><button class="btn" id="fullBtn">На весь экран</button></div></div>
+<div id="map" data-mode="detail" data-left-label=""></div><div class="mapfoot"><span>Landsat: около 30 м/пиксель · архивные сцены за май–сентябрь выбранного года.</span><span id="mapState">Карта готова · <span class="coordread" id="coordsRead">—</span></span></div></div>
 <aside class="side">
 <div class="panel"><div class="eyebrow">02 · Навигация</div><h2>Участки наблюдения</h2><p>Точки — предварительные визуальные кандидаты для проверки, а не установленные результаты изменений.</p><div class="site-list" id="siteList"></div></div>
-<div class="panel"><div class="eyebrow">04 · Метод исследования</div><h2>Как читать снимки</h2><p><b>1.</b> Сопоставлять один участок при одинаковом масштабе.</p><p><b>2.</b> Учитывать сезонность и временной состав мозаики.</p><p><b>3.</b> Записывать только видимые признаки, не приписывая им неподтверждённые причины.</p><p><b>4.</b> Отмечать ограничения и уровень уверенности.</p><div class="notice">Цветовое различие само по себе не доказывает изменение землепользования. Для количественных выводов нужны дополнительные данные и отдельная методика классификации.</div></div>
+<div class="panel"><div class="eyebrow">04 · Метод исследования</div><h2>Как читать снимки</h2><p><b>1.</b> Сопоставлять один участок при одинаковом масштабе.</p><p><b>2.</b> Учитывать сезонность и временной состав мозаики.</p><p><b>3.</b> Записывать только видимые признаки, не приписывая им неподтверждённые причины.</p><p><b>4.</b> Отмечать ограничения и уровень уверенности.</p><div class="notice">Мозаика собирается из доступных сцен Landsat за май–сентябрь выбранного года с фильтром облачности. Даты отдельных сцен могут различаться; цветовые различия сами по себе не доказывают изменение землепользования.</div></div>
 </aside></section>
 <section class="journal"><div class="journalbox"><div class="journalhead"><div><div class="eyebrow">05 · Практическая часть</div><h2>Журнал спутниковых наблюдений</h2><p>Записи хранятся локально в браузере на этом устройстве. Для переноса используйте экспорт.</p></div><span class="pill" id="recordCount">0 записей</span></div>
 <div class="formgrid"><div class="field"><label for="place">Участок</label><select id="place"></select></div><div class="field"><label for="category">Объект наблюдения</label><select id="category"><option>Городская застройка</option><option>Растительный покров</option><option>Сельскохозяйственные территории</option><option>Водные объекты</option><option>Лесные территории</option><option>Транспортная инфраструктура</option></select></div><div class="field"><label for="outcome">Итог наблюдения</label><select id="outcome"><option>Требуется проверка</option><option>Изменение обнаружено</option><option>Видимых изменений не обнаружено</option><option>Сравнение невозможно</option></select></div><div class="field"><label for="confidence">Уверенность</label><select id="confidence"><option>Не определено</option><option>Высокая</option><option>Средняя</option><option>Низкая</option></select></div><div class="field wide"><label for="observation">Описание наблюдения (обязательно)</label><textarea id="observation" placeholder="Что именно видно на снимках 2016 и 2024 годов?"></textarea></div><div class="field wide"><label for="limitations">Ограничения и примечания</label><textarea id="limitations" placeholder="Сезонность, различия мозаик, неточные границы объекта…"></textarea></div></div>
 <div class="actions"><button class="btn primary" id="addRecord">Добавить наблюдение</button><button class="btn" id="exportCsv">Экспорт CSV</button><button class="btn" id="exportJson">Резервная копия JSON</button><button class="btn" id="clearRecords">Очистить журнал</button></div><div class="notice">Заполняйте журнал только после фактического просмотра участка. Пустая таблица — корректное состояние до проведения наблюдений.</div><div class="tablewrap"><table><thead><tr><th>Дата записи</th><th>Участок / объект</th><th>Описание</th><th>Итог</th><th>Уверенность</th><th>Ограничения</th><th></th></tr></thead><tbody id="recordsBody"><tr><td class="empty" colspan="7">Пока нет записей.</td></tr></tbody></table></div></div></section></main>
-<footer class="footer"><div class="footerinner"><div>Проект: «Спутниковые снимки как инструмент изучения изменений Земли» · 2026</div><div>Архивные мозаики: EOxCloudless / Copernicus Sentinel‑2</div></div></footer>
+<footer class="footer"><div class="footerinner"><div>Проект: «Спутниковые снимки как инструмент изучения изменений Земли» · 2026</div><div>Архивные данные: Landsat Collection 2 Level-2 · USGS / NASA · Microsoft Planetary Computer</div></div></footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function(){
@@ -32,12 +32,12 @@
 const $=id=>document.getElementById(id);
 const mapCenter=[52.9707,36.0644];
 const regionBounds=L.latLngBounds([52.05,34.75],[53.85,38.15]);
-const map=L.map('map',{center:mapCenter,zoom:11,minZoom:6,maxZoom:14,zoomControl:true,preferCanvas:true,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
+const map=L.map('map',{center:mapCenter,zoom:11,minZoom:6,maxZoom:13,zoomControl:true,preferCanvas:true,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
 map.createPane('archivePane');map.getPane('archivePane').style.zIndex=350;
 map.createPane('labelsPane');map.getPane('labelsPane').style.zIndex=460;map.getPane('labelsPane').style.pointerEvents='none';
-const base16=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:1});
-const layer24=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:1});
-const detailLayer=null;
+let archiveLayers={2008:null,2024:null};
+let loadingYears={};
+const PC_DATA='https://planetarycomputer.microsoft.com/api/data/v1';
 const labelsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.95});
 const roadsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.85});
 L.control.scale({metric:true,imperial:false}).addTo(map);
@@ -68,11 +68,58 @@ function renderSiteList(){$('siteList').innerHTML=sites.map((s,i)=>'<button clas
 function fillPlaces(){const old=$('place').value;$('place').innerHTML=sites.map(s=>'<option>'+esc(s.name)+'</option>').join('');if(sites.some(s=>s.name===old))$('place').value=old;}
 function selectSite(i){selected=i;map.flyTo(sites[i].coords,14,{duration:.7});addSites();renderSiteList();$('place').value=sites[i].name;}
 labelsLayer.addTo(map);roadsLayer.addTo(map);
-let selectedYear='2016';
-function syncArchiveLayer(){const archive=selectedYear==='2016'?base16:layer24;const other=selectedYear==='2016'?layer24:base16;if(map.hasLayer(other))map.removeLayer(other);if(!map.hasLayer(archive))archive.addTo(map);const zoom=map.getZoom();$('layerCaption').textContent='Архивная мозаика Sentinel‑2 · '+selectedYear+' год';$('mapState').textContent=zoom>=14?'Исходный масштаб Sentinel‑2 — около 10 м/пиксель.':'Показан архивный снимок Sentinel‑2 за '+selectedYear+' год.';}
-function setYear(year){selectedYear=year;syncArchiveLayer();$('year16Btn').classList.toggle('active',year==='2016');$('year24Btn').classList.toggle('active',year==='2024');setTimeout(()=>map.invalidateSize(),80);}
-map.on('zoomend',syncArchiveLayer);
-$('year16Btn').onclick=()=>setYear('2016');$('year24Btn').onclick=()=>setYear('2024');
+let selectedYear='2008';
+async function buildYearLayer(year){
+ if(archiveLayers[year]) return archiveLayers[year];
+ if(loadingYears[year]) return loadingYears[year];
+ loadingYears[year]=(async()=>{
+  const start=year+'-05-01T00:00:00Z',end=year+'-09-30T23:59:59Z';
+  const search={collections:['landsat-c2-l2'],bbox:[34.75,52.05,38.15,53.85],datetime:start+'/'+end,query:{'eo:cloud_cover':{lt:35}},limit:500};
+  const reg=await fetch(PC_DATA+'/mosaic/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(search)});
+  if(!reg.ok) throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+')');
+  const registered=await reg.json();
+  const tilejsonUrl=registered.links?.find(x=>x.rel==='tilejson')?.href;
+  if(!tilejsonUrl||!registered.searchid) throw new Error('Архив '+year+' не вернул адрес мозаики');
+  const infoResponse=await fetch(PC_DATA+'/mosaic/info?collection=landsat-c2-l2');
+  if(!infoResponse.ok) throw new Error('Не удалось получить настройки отображения Landsat');
+  const info=await infoResponse.json();
+  const render=(info.renderOptions||[]).find(x=>(x.name||'').toLowerCase().includes('natural'))||(info.renderOptions||[])[0];
+  if(!render?.options) throw new Error('Для Landsat не найдены настройки цветного отображения');
+  const params=new URLSearchParams();
+  render.options.split('&').forEach(part=>{const p=part.indexOf('=');if(p>0)params.append(part.slice(0,p),decodeURIComponent(part.slice(p+1)));});
+  params.set('collection','landsat-c2-l2');
+  const tj=await fetch(tilejsonUrl+'?'+params.toString());
+  if(!tj.ok) throw new Error('Не удалось получить тайлы Landsat '+year);
+  const tileData=await tj.json();
+  if(!tileData.tiles?.[0]) throw new Error('Сервис не вернул тайлы Landsat '+year);
+  const layer=L.tileLayer(tileData.tiles[0],{pane:'archivePane',minZoom:6,maxZoom:13,maxNativeZoom:13,opacity:1,attribution:'Landsat Collection 2 · USGS / NASA · Microsoft Planetary Computer'});
+  archiveLayers[year]=layer;
+  return layer;
+ })();
+ try{return await loadingYears[year];}finally{delete loadingYears[year];}
+}
+async function setYear(year){
+ selectedYear=year;
+ $('year08Btn').classList.toggle('active',year==='2008');
+ $('year24Btn').classList.toggle('active',year==='2024');
+ const other=year==='2008'?'2024':'2008';
+ if(archiveLayers[other]&&map.hasLayer(archiveLayers[other]))map.removeLayer(archiveLayers[other]);
+ $('layerCaption').textContent='Загружается архив Landsat · '+year+' год…';
+ $('mapState').textContent='Запрос архивных сцен за май–сентябрь '+year+' года…';
+ try{
+  const layer=await buildYearLayer(year);
+  if(selectedYear!==year)return;
+  layer.addTo(map);
+  $('layerCaption').textContent='Landsat Collection 2 · сезонная мозаика '+year+' года';
+  $('mapState').textContent='Загружена мозаика Landsat за май–сентябрь '+year+' года · облачность сцен до 35%.';
+ }catch(error){
+  $('mapState').textContent='Ошибка загрузки '+year+': '+error.message;
+  $('layerCaption').textContent='Не удалось загрузить архив '+year;
+  console.error(error);
+ }
+ setTimeout(()=>map.invalidateSize(),80);
+}
+$('year08Btn').onclick=()=>setYear('2008');$('year24Btn').onclick=()=>setYear('2024');
 map.on('mousemove',e=>{$('coordsRead').textContent=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);});
 map.on('click',e=>{if(measuring)addMeasurePoint(e.latlng);});
 $('locateBtn').onclick=()=>map.locate({setView:true,maxZoom:17});
@@ -83,9 +130,7 @@ $('homeBtn').onclick=()=>map.fitBounds(regionBounds,{padding:[18,18]});
 $('fullBtn').onclick=()=>{const el=$('map').parentElement;if(!document.fullscreenElement){if(el.requestFullscreen)el.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();};
 document.addEventListener('fullscreenchange',()=>{$('fullBtn').textContent=document.fullscreenElement?'Обычный размер':'На весь экран';setTimeout(()=>map.invalidateSize(),150);});
 
-addSites();renderSiteList();fillPlaces();map.setView(mapCenter,11);setYear('2016');
-base16.on('tileerror',()=>{$('mapState').textContent='Не удалось загрузить Sentinel‑2 2016. Проверьте подключение.';});
-layer24.on('tileerror',()=>{$('mapState').textContent='Не удалось загрузить Sentinel‑2 2024. Проверьте подключение.';});
+addSites();renderSiteList();fillPlaces();map.setView(mapCenter,11);setYear('2008');
 
 let records=[];try{records=JSON.parse(localStorage.getItem('orel-observations-v1')||'[]');if(!Array.isArray(records))records=[];}catch(e){records=[];}
 function persist(){try{localStorage.setItem('orel-observations-v1',JSON.stringify(records));}catch(e){alert('Не удалось сохранить данные браузера. Экспортируйте журнал в JSON.');}renderRecords();}
