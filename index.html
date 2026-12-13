@@ -32,10 +32,10 @@
 const $=id=>document.getElementById(id);
 const school={name:"МБОУ СОШ № 45 имени Д. И. Блынского",coords:[53.0002,36.1290],address:"Орёл, улица Дмитрия Блынского, 6"};
 const regionBounds=L.latLngBounds([52.05,34.75],[53.85,38.15]);
-const map=L.map('map',{center:school.coords,zoom:15,minZoom:6,maxZoom:19,zoomControl:true,preferCanvas:true,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
+const map=L.map('map',{center:school.coords,zoom:13,minZoom:6,maxZoom:19,zoomControl:true,preferCanvas:true,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
 map.createPane('archivePane');map.getPane('archivePane').style.zIndex=250;
 map.createPane('labelsPane');map.getPane('labelsPane').style.zIndex=460;map.getPane('labelsPane').style.pointerEvents='none';
-const base16=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:.48});
+const base16=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:1});
 const layer24=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:.48});
 const detailLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{minZoom:1,maxZoom:19,maxNativeZoom:19});
 const labelsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.95});
@@ -84,7 +84,7 @@ $('homeBtn').onclick=()=>map.fitBounds(regionBounds,{padding:[18,18]});
 $('fullBtn').onclick=()=>{const el=$('map').parentElement;if(!document.fullscreenElement){if(el.requestFullscreen)el.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();};
 document.addEventListener('fullscreenchange',()=>{$('fullBtn').textContent=document.fullscreenElement?'Обычный размер':'На весь экран';setTimeout(()=>map.invalidateSize(),150);});
 
-addSites();renderSiteList();fillPlaces();map.setView(school.coords,15);setYear('2016');setTimeout(()=>schoolMarker.openPopup(),600);
+addSites();renderSiteList();fillPlaces();map.setView(school.coords,13);setYear('2016');setTimeout(()=>schoolMarker.openPopup(),600);
 base16.on('tileerror',()=>{$('mapState').textContent='Не удалось загрузить Sentinel‑2 2016. Проверьте подключение.';});
 layer24.on('tileerror',()=>{$('mapState').textContent='Не удалось загрузить Sentinel‑2 2024. Проверьте подключение.';});
 detailLayer.on('tileerror',()=>{$('mapState').textContent='Не удалось загрузить Esri. Проверьте подключение.';});
