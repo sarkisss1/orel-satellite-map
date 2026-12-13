@@ -85,7 +85,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function addSites(){markerLayer.clearLayers();sites.forEach((s,i)=>{const marker=L.circleMarker(s.coords,{radius:i===selected?8:6,color:'#fffdf7',weight:2,fillColor:i===selected?'#c49d56':'#38583e',fillOpacity:1}).addTo(markerLayer);marker.on('click',()=>showSiteCard(i));});}
 function renderSiteList(){$('siteList').innerHTML=sites.map((s,i)=>'<button class="site '+(i===selected?'selected':'')+'" data-site="'+i+'"><span>'+esc(s.name)+'<small>'+esc(s.note)+'</small></span><span class="pill">Перейти ↗</span></button>').join('');document.querySelectorAll('[data-site]').forEach(b=>b.addEventListener('click',()=>selectSite(+b.dataset.site)));}
 function fillPlaces(){const old=$('place').value;$('place').innerHTML=sites.map(s=>'<option>'+esc(s.name)+'</option>').join('');if(sites.some(s=>s.name===old))$('place').value=old;}
-function selectSite(i){selected=i;map.flyTo(sites[i].coords,16,{duration:.7});addSites();renderSiteList();showSiteCard(i);$('place').value=sites[i].name;}
+function selectSite(i){selected=i;map.flyTo(sites[i].coords,16,{duration:.7});showSiteCard(i);$('place').value=sites[i].name;}
 detailBase.addTo(map);labelsLayer.addTo(map);
 let detailVisible=true;
 const YEAR_A='2008',YEAR_B='2024';
@@ -179,7 +179,7 @@ $('retryCompare').addEventListener('click',runComparison);
 $('compareOpacity').addEventListener('input',()=>{if(comparisonLayers[1])comparisonLayers[1].setOpacity(Number($('compareOpacity').value)/100);});
 /* Карточка участка открывается и с маркера, и из списка. */
 function showSiteCard(i){
- selected=i;const s=sites[i];$('cardTitle').textContent=s.name;
+ selected=i;addSites();const s=sites[i];$('cardTitle').textContent=s.name;
  $('cardCoords').textContent=s.coords[0].toFixed(5)+', '+s.coords[1].toFixed(5);
  $('cardHint').textContent='Что проверить: контуры застройки, границы лесных и сельскохозяйственных участков, водные объекты и возможные различия сезонности. Это подсказка для осмотра, не вывод.';
  $('siteCard').classList.add('open');$('place').value=s.name;$('coordinates').value=$('cardCoords').textContent;
@@ -194,7 +194,7 @@ function fillJournalFromMap(){
  $('yearA').value=YEAR_A;$('yearB').value=YEAR_B;
  $('scaleInfo').value=currentLayerLabel()+' · z'+map.getZoom();
 }
-function updateZoomHint(){const high=map.getZoom()>13;$('zoomHint').textContent=high?'Приближение выше исходного масштаба увеличивает пиксели Landsat; мелкие детали смотрите на подложке Esri.':'';}
+function updateZoomHint(){const high=map.getZoom()>13;$('zoomHint').textContent=high?(detailVisible?'Приближение выше исходного масштаба увеличивает пиксели Landsat; мелкие детали видны на подложке Esri.':'Архив Landsat увеличен выше исходного масштаба. Включите подложку Esri для современной детализации.') :'';}
 map.on('zoomend',()=>{if($('scaleInfo')&&document.activeElement!==$('scaleInfo'))$('scaleInfo').value=currentLayerLabel()+' · z'+map.getZoom();updateZoomHint();});
 updateZoomHint();
 map.on('click',e=>{if(!measuring){$('coordinates').value=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);}});
@@ -203,7 +203,7 @@ $('signTags').querySelectorAll('button').forEach(btn=>btn.addEventListener('clic
 const draftKey='orel-observation-draft-v2';
 const draftFields=['place','category','outcome','confidence','yearA','yearB','coordinates','scaleInfo','observation','hypothesis','limitations'];
 function saveDraft(){const d={};draftFields.forEach(id=>{const el=$(id);if(el)d[id]=el.value;});d.constraints=[...document.querySelectorAll('.limitCheck:checked')].map(x=>x.value);try{localStorage.setItem(draftKey,JSON.stringify(d));}catch(e){}}
-function restoreDraft(){try{const d=JSON.parse(localStorage.getItem(draftKey)||'null');if(!d)return;draftFields.forEach(id=>{if(d[id]!==undefined&&$(id))$(id).value=d[id];});document.querySelectorAll('.limitCheck').forEach(x=>x.checked=(d.constraints||[]).includes(x.value));}catch(e){}}
+function restoreDraft(){try{const d=JSON.parse(localStorage.getItem(draftKey)||'null');if(d){draftFields.forEach(id=>{if(d[id]!==undefined&&$(id))$(id).value=d[id];});document.querySelectorAll('.limitCheck').forEach(x=>x.checked=(d.constraints||[]).includes(x.value));}}catch(e){}$('yearA').value=YEAR_A;$('yearB').value=YEAR_B;}
 draftFields.forEach(id=>{const el=$(id);if(el)el.addEventListener('input',saveDraft);});
 document.querySelectorAll('.limitCheck').forEach(x=>x.addEventListener('change',saveDraft));
 restoreDraft();
