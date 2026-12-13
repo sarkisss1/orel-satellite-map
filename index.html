@@ -41,8 +41,8 @@ const $=id=>document.getElementById(id);
 const center=[52.75,36.25];
 const map=L.map('map',{center,zoom:8,zoomControl:true,preferCanvas:true});
 L.control.scale({metric:true,imperial:false}).addTo(map);
-const base16=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{maxZoom:18,maxNativeZoom:14,attribution:'EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOX</a> (modified Copernicus Sentinel data 2016 &amp; 2017)'});
-const layer24=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{maxZoom:18,maxNativeZoom:14,opacity:1,attribution:'EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOX</a> (modified Copernicus Sentinel data 2024)'});
+map.createPane('year24Pane');map.getPane('year24Pane').style.zIndex=430;const base16=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{maxZoom:18,maxNativeZoom:14,attribution:'EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOX</a> (modified Copernicus Sentinel data 2016 &amp; 2017)'});
+const layer24=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{pane:'year24Pane',maxZoom:18,maxNativeZoom:14,opacity:1,attribution:'EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOX</a> (modified Copernicus Sentinel data 2024)'});
 base16.addTo(map);layer24.addTo(map);
 let mode='compare',swipe=50,sites=[
 {name:'Орёл',coords:[52.9707,36.0644],note:'Городская территория'},
@@ -56,7 +56,7 @@ const markerLayer=L.layerGroup().addTo(map);let selected=0;
 function addSites(){markerLayer.clearLayers();sites.forEach((s,i)=>{let m=L.circleMarker(s.coords,{radius:i===selected?8:6,color:'#fffdf7',weight:2,fillColor:i===selected?'#c49d56':'#38583e',fillOpacity:1}).bindPopup('<b>'+s.name+'</b><br>'+s.note+'<br><small>Кандидатный участок для наблюдений</small>');m.addTo(markerLayer);});}
 function renderSiteList(){ $('siteList').innerHTML=sites.map((s,i)=>'<button class="site '+(i===selected?'selected':'')+'" data-site="'+i+'"><span>'+s.name+'<small>'+s.note+'</small></span><span class="pill">Перейти ↗</span></button>').join('');document.querySelectorAll('[data-site]').forEach(b=>b.addEventListener('click',()=>selectSite(+b.dataset.site)));}
 function selectSite(i){selected=i;map.flyTo(sites[i].coords,12,{duration:.7});addSites();renderSiteList();markerLayer.eachLayer(m=>{if(m.getLatLng().equals(L.latLng(sites[i].coords)))m.openPopup();});$('place').value=sites[i].name;}
-function setClip(){const pane=map.getPane('tilePane');if(!pane)return;const rect=map.getSize();const cut=mode==='compare'?100-swipe:0;pane.style.clipPath=mode==='compare'?'inset(0 '+cut+'% 0 0)':'none';}
+function setClip(){const pane=map.getPane('year24Pane');if(!pane)return;const rect=map.getSize();const cut=mode==='compare'?100-swipe:0;pane.style.clipPath=mode==='compare'?'inset(0 '+cut+'% 0 0)':'none';}
 function setMode(m){mode=m; if(m==='2016'){layer24.setOpacity(0);base16.setOpacity(1);}else if(m==='2024'){layer24.setOpacity(1);base16.setOpacity(0);}else{base16.setOpacity(1);layer24.setOpacity(+$('opacity').value/100);}setClip();['compareBtn','year16Btn','year24Btn'].forEach(id=>$(id).classList.remove('active'));$(m==='compare'?'compareBtn':m==='2016'?'year16Btn':'year24Btn').classList.add('active');$('swipe').disabled=m!=='compare';}
 $('compareBtn').onclick=()=>setMode('compare');$('year16Btn').onclick=()=>setMode('2016');$('year24Btn').onclick=()=>setMode('2024');
 $('swipe').oninput=e=>{swipe=+e.target.value;$('swipeValue').textContent=swipe+'% · граница сравнения';setClip();};
