@@ -36,7 +36,7 @@ const map=L.map('map',{center:school.coords,zoom:13,minZoom:6,maxZoom:19,zoomCon
 map.createPane('archivePane');map.getPane('archivePane').style.zIndex=250;
 map.createPane('labelsPane');map.getPane('labelsPane').style.zIndex=460;map.getPane('labelsPane').style.pointerEvents='none';
 const base16=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:1});
-const layer24=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:.48});
+const layer24=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:1});
 const detailLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{minZoom:1,maxZoom:19,maxNativeZoom:19});
 const labelsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.95});
 const roadsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.85});
