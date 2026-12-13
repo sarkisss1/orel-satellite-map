@@ -153,7 +153,7 @@ window.addEventListener('resize',()=>map.invalidateSize({pan:false}));
 
 let records=[];try{records=JSON.parse(localStorage.getItem('orel-observations-v1')||'[]');if(!Array.isArray(records))records=[];}catch(e){records=[];}
 function persist(){try{localStorage.setItem('orel-observations-v1',JSON.stringify(records));}catch(e){alert('Не удалось сохранить данные браузера. Экспортируйте журнал в JSON.');}renderRecords();}
-function renderRecords(){$('recordCount').textContent=records.length+' записей';$('recordsBody').innerHTML=records.length?records.map((r,i)=>'<tr><td>'+esc(r.date)+'</td><td><b>'+esc(r.place)+'</b><br><small>'+esc(r.category)+'</small></td><td>'+esc(r.observation)+'</td><td>'+esc(r.outcome)+'</td><td>'+esc(r.confidence)+'</td><td>'+esc(r.limitations||'—')+'</td><td><button class="btn" data-del="'+i+'">Удалить</button></td></tr>').join(''):'<tr><td class="empty" colspan="7">Пока нет записей. Добавьте первое фактическое наблюдение.</td></tr>';document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Удалить эту запись?')){records.splice(+b.dataset.del,1);persist();}});}
+function renderRecords(){$('recordCount').textContent=records.length+' записей';$('recordsBody').innerHTML=records.length?records.map((r,i)=>'<tr><td>'+esc(r.date)+'</td><td><b>'+esc(r.place)+'</b><br><small>'+esc(r.category)+' · '+esc(r.yearA||'—')+' → '+esc(r.yearB||'—')+'</small><br><small>'+esc(r.coordinates||'')+'</small></td><td>'+esc(r.observation)+'</td><td>'+esc(r.outcome)+'</td><td>'+esc(r.confidence)+'</td><td>'+esc(r.limitations||'—')+'</td><td><button class="btn" data-del="'+i+'">Удалить</button></td></tr>').join(''):'<tr><td class="empty" colspan="7">Пока нет записей. Добавьте первое фактическое наблюдение.</td></tr>';document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Удалить эту запись?')){records.splice(+b.dataset.del,1);persist();}});}
 $('addRecord').onclick=()=>{const observation=$('observation').value.trim();if(!observation){alert('Заполните описание наблюдения.');return;}records.unshift({date:new Date().toLocaleDateString('ru-RU'),place:$('place').value,category:$('category').value,observation,outcome:$('outcome').value,confidence:$('confidence').value,limitations:$('limitations').value.trim()});persist();$('observation').value='';$('limitations').value='';};
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('exportJson').onclick=()=>download('orel-observations-backup.json',JSON.stringify(records,null,2),'application/json;charset=utf-8');
@@ -179,10 +179,10 @@ async function runComparison(){
   compareStatus.textContent='Слои загружены: '+a+' (нижний) / '+b+' (верхний). Прозрачность верхнего слоя меняется ползунком.';
   compareStatus.className='compare-status layer-status ok';
   $('yearA').value=a;$('yearB').value=b;
-  $('layerCaption').textContent='Сравнение сезонных мозаик Landsat · '+a+' / '+b;
+  $('archiveOpacity').disabled=true;$('layerCaption').textContent='Сравнение сезонных мозаик Landsat · '+a+' / '+b;
   $('mapState').textContent='Сравнение включено. Мозаики составлены из сцен май–сентябрь; даты сцен могут различаться.';
  }catch(err){
-  compareStatus.textContent=(a==='2008'||b==='2008'?'Проверка 2008 года: ':'Ошибка сравнения: ')+err.message+' Доступность определяется ответом архива, а не предположением.';
+  compareStatus.textContent=(a==='2008'||b==='2008'?'2008 год не удалось подтвердить для выбранной области. Проверьте ближайший год 2010. ':'Ошибка сравнения: ')+err.message+' Доступность определяется ответом архива, а не предположением.';
   compareStatus.className='compare-status layer-status error';
   $('mapState').textContent=compareStatus.textContent;
   console.error('Comparison error',err);
@@ -194,7 +194,8 @@ $('compareA').addEventListener('change',()=>{$('yearA').value=compareA.value;});
 $('compareB').addEventListener('change',()=>{$('yearB').value=compareB.value;});
 /* Карточка участка открывается и с маркера, и из списка. */
 const oldAddSites=addSites;
-addSites=function(){oldAddSites();markerLayer.eachLayer((m,i)=>{const s=sites[i];if(s)m.on('click',()=>showSiteCard(i));});};
+addSites=function(){oldAddSites();markerLayer.eachLayer(m=>{const p=m.getLatLng();const i=sites.findIndex(s=>Math.abs(s.coords[0]-p.lat)<1e-7&&Math.abs(s.coords[1]-p.lng)<1e-7);if(i>=0)m.on('click',()=>showSiteCard(i));});};
+addSites();
 function showSiteCard(i){
  selected=i;const s=sites[i];$('cardTitle').textContent=s.name;
  $('cardCoords').textContent=s.coords[0].toFixed(5)+', '+s.coords[1].toFixed(5);
@@ -204,7 +205,7 @@ function showSiteCard(i){
 }
 $('closeSiteCard').onclick=()=>$('siteCard').classList.remove('open');
 $('cardZoom').onclick=()=>map.flyTo(sites[selected].coords,15,{duration:.7});
-$('cardJournal').onclick=()=>{fillJournalFromMap();$('siteCard').classList.remove('open');$('observation').focus();$('journalbox')?.scrollIntoView({behavior:'smooth',block:'start'});};
+$('cardJournal').onclick=()=>{fillJournalFromMap();$('siteCard').classList.remove('open');$('observation').focus();document.querySelector('.journalbox')?.scrollIntoView({behavior:'smooth',block:'start'});};
 const originalSelectSite=selectSite;
 selectSite=function(i){originalSelectSite(i);showSiteCard(i);};
 function fillJournalFromMap(){
