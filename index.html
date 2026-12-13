@@ -56,6 +56,7 @@ map.createPane('labelsPane');map.getPane('labelsPane').style.zIndex=460;map.getP
 let archiveLayers={};
 let loadingYears={};
 const PC_DATA='https://planetarycomputer.microsoft.com/api/data/v1';
+const STAC_API='https://planetarycomputer.microsoft.com/api/stac/v1';
 const detailBase=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{minZoom:1,maxZoom:19,maxNativeZoom:19,attribution:'Esri World Imagery'});
 const labelsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.95});
 L.control.scale({metric:true,imperial:false}).addTo(map);
@@ -95,6 +96,10 @@ async function buildYearLayer(year){
   const start=year+'-05-01T00:00:00Z',end=year+'-09-30T23:59:59Z';
   const platformFilter=Number(year)<=2011?{platform:{eq:'landsat-5'}}:{platform:{in:['landsat-8','landsat-9']}};
   const search={collections:['landsat-c2-l2'],bbox:[34.75,52.05,38.15,53.85],datetime:start+'/'+end,query:{'eo:cloud_cover':{lt:50},...platformFilter},limit:500};
+  const check=await fetch(STAC_API+'/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(search)});
+  if(!check.ok)throw new Error('Проверка каталога Landsat '+year+' завершилась ошибкой (HTTP '+check.status+')');
+  const checked=await check.json();
+  if(!Array.isArray(checked.features)||checked.features.length===0)throw new Error('В каталоге не найдено подходящих сцен Landsat '+year+' для Орловской области и выбранного сезона.');
   const reg=await fetch(PC_DATA+'/mosaic/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(search)});
   if(!reg.ok) throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+')');
   const registered=await reg.json();
@@ -130,7 +135,7 @@ $('homeBtn').onclick=()=>map.fitBounds(regionBounds,{padding:[18,18]});
 $('fullBtn').onclick=()=>{const el=$('map').parentElement;if(!document.fullscreenElement){if(el.requestFullscreen)el.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();};
 document.addEventListener('fullscreenchange',()=>{$('fullBtn').textContent=document.fullscreenElement?'Обычный размер':'На весь экран';setTimeout(()=>map.invalidateSize(),150);});
 
-addSites();renderSiteList();fillPlaces();map.setView(mapCenter,11);setYear('2010');
+addSites();renderSiteList();fillPlaces();map.fitBounds(regionBounds,{padding:[22,22]});
 window.addEventListener('resize',()=>map.invalidateSize({pan:false}));
 
 let records=[];try{records=JSON.parse(localStorage.getItem('orel-observations-v1')||'[]');if(!Array.isArray(records))records=[];}catch(e){records=[];}
@@ -143,41 +148,35 @@ $('exportCsv').onclick=()=>{const cols=['date','place','category','observation',
 $('clearRecords').onclick=()=>{if(confirm('Удалить все записи журнала на этом устройстве? Сначала экспортируйте резервную копию, если она нужна.')){records=[];persist();}};
 
 /* --- Расширение атласа: сравнение, карточки, расширенный журнал --- */
-const compareA=$('compareA'),compareB=$('compareB'),compareStatus=$('compareStatus');
-let comparisonActive=false,comparisonLayers=[];
+const compareStatus=$('compareStatus');
+let comparisonActive=true,comparisonLayers=[];
+function waitForFirstTile(layer,year){return new Promise((resolve,reject)=>{let errors=0,settled=false;const finish=(ok,value)=>{if(settled)return;settled=true;clearTimeout(timer);layer.off('tileload',onLoad);layer.off('tileerror',onError);ok?resolve(value):reject(value);};const onLoad=()=>finish(true,year);const onError=()=>{errors++;};const timer=setTimeout(()=>finish(false,new Error('Тайлы '+year+' не загрузились за 20 секунд (ошибок: '+errors+').')),20000);layer.on('tileload',onLoad);layer.on('tileerror',onError);});}
 async function runComparison(){
- const a=compareA.value,b=compareB.value;
- comparisonActive=true;
- Object.values(archiveLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l);});
- comparisonLayers.forEach(l=>{if(map.hasLayer(l))map.removeLayer(l);});
- compareStatus.textContent='Загружаются мозаики '+a+' и '+b+'…';
- compareStatus.className='compare-status layer-status';
+ compareStatus.textContent='Проверяю наличие сцен и загружаю 2008 / 2024…';compareStatus.className='compare-status layer-status';$('retryCompare').hidden=true;
+ comparisonLayers.forEach(l=>{if(map.hasLayer(l))map.removeLayer(l);});comparisonLayers=[];
  try{
-  const la=await buildYearLayer(a);
-  const lb=await buildYearLayer(b);
-  if(a===b)throw new Error('Для сравнения выберите два разных года.');
-  la.setOpacity(1);lb.setOpacity(Number($('compareOpacity').value)/100);
-  la.addTo(map);lb.addTo(map);comparisonLayers=[la,lb];
-  compareStatus.textContent='Запросы мозаик '+a+' и '+b+' приняты. Ожидается загрузка тайлов; проверьте покрытие на карте.';
-  compareStatus.className='compare-status layer-status ok';
-  $('yearA').value=a;$('yearB').value=b;
-  $('archiveOpacity').disabled=true;$('layerCaption').textContent='Сравнение сезонных мозаик Landsat · '+a+' / '+b;
-  $('mapState').textContent='Сравнение включено. Мозаики составлены из сцен май–сентябрь; даты сцен могут различаться.';
+  const [layer2008,layer2024]=await Promise.all([buildYearLayer(YEAR_A),buildYearLayer(YEAR_B)]);
+  layer2008.setOpacity(1);layer2024.setOpacity(Number($('compareOpacity').value)/100);
+  layer2008.addTo(map);layer2024.addTo(map);comparisonLayers=[layer2008,layer2024];
+  const results=await Promise.allSettled([waitForFirstTile(layer2008,YEAR_A),waitForFirstTile(layer2024,YEAR_B)]);
+  const ok2008=results[0].status==='fulfilled',ok2024=results[1].status==='fulfilled';
+  if(!ok2008)map.removeLayer(layer2008);if(!ok2024)map.removeLayer(layer2024);
+  if(ok2008&&ok2024){
+   compareStatus.textContent='2008 и 2024: первые тайлы загружены. 2024 расположен поверх 2008; регулируйте прозрачность. Возможны локальные пропуски.';
+   compareStatus.className='compare-status layer-status ok';
+   $('mapState').textContent='Оба архива отдали тайлы. Landsat — около 30 м/пиксель; мозаики собраны из сцен мая–сентября, даты сцен могут различаться.';
+  }else{
+   const failed=[!ok2008?'2008: '+results[0].reason.message:'',!ok2024?'2024: '+results[1].reason.message:''].filter(Boolean).join(' · ');
+   compareStatus.textContent='Сравнение неполное. '+failed;compareStatus.className='compare-status layer-status error';$('mapState').textContent=compareStatus.textContent;$('retryCompare').hidden=false;
+  }
+  $('layerCaption').textContent='Landsat Collection 2 · 2008 / 2024';$('yearA').value=YEAR_A;$('yearB').value=YEAR_B;
  }catch(err){
-  compareStatus.textContent=(a==='2008'||b==='2008'?'2008 год не удалось подтвердить для выбранной области. Проверьте ближайший год 2010. ':'Ошибка сравнения: ')+err.message+' Доступность определяется ответом архива, а не предположением.';
-  compareStatus.className='compare-status layer-status error';
-  $('mapState').textContent=compareStatus.textContent;
-  console.error('Comparison error',err);
+  compareStatus.textContent='Не удалось подготовить архив 2008 / 2024: '+err.message;compareStatus.className='compare-status layer-status error';$('mapState').textContent=compareStatus.textContent;$('retryCompare').hidden=false;console.error('Landsat comparison error',err);
  }
 }
-$('compareBtn').addEventListener('click',runComparison);
+$('retryCompare').addEventListener('click',runComparison);
 $('compareOpacity').addEventListener('input',()=>{if(comparisonLayers[1])comparisonLayers[1].setOpacity(Number($('compareOpacity').value)/100);});
-$('compareA').addEventListener('change',()=>{$('yearA').value=compareA.value;});
-$('compareB').addEventListener('change',()=>{$('yearB').value=compareB.value;});
 /* Карточка участка открывается и с маркера, и из списка. */
-const oldAddSites=addSites;
-addSites=function(){oldAddSites();markerLayer.eachLayer(m=>{const p=m.getLatLng();const i=sites.findIndex(s=>Math.abs(s.coords[0]-p.lat)<1e-7&&Math.abs(s.coords[1]-p.lng)<1e-7);if(i>=0)m.on('click',()=>showSiteCard(i));});};
-addSites();
 function showSiteCard(i){
  selected=i;const s=sites[i];$('cardTitle').textContent=s.name;
  $('cardCoords').textContent=s.coords[0].toFixed(5)+', '+s.coords[1].toFixed(5);
@@ -190,10 +189,10 @@ $('cardZoom').onclick=()=>map.flyTo(sites[selected].coords,15,{duration:.7});
 $('cardJournal').onclick=()=>{fillJournalFromMap();$('siteCard').classList.remove('open');$('observation').focus();document.querySelector('.journalbox')?.scrollIntoView({behavior:'smooth',block:'start'});};
 const originalSelectSite=selectSite;
 selectSite=function(i){originalSelectSite(i);showSiteCard(i);};
-function currentLayerLabel(){const archive=comparisonActive?'Landsat '+compareA.value+'/'+compareB.value:'Landsat '+selectedYear;return (detailVisible?'Esri World Imagery + ':'')+archive;}
+function currentLayerLabel(){return (detailVisible?'Esri World Imagery + ':'')+'Landsat 2008 / 2024';}
 function fillJournalFromMap(){
  const s=sites[selected];$('place').value=s.name;$('coordinates').value=s.coords[0].toFixed(5)+', '+s.coords[1].toFixed(5);
- $('yearA').value=compareA.value;$('yearB').value=compareB.value;
+ $('yearA').value=YEAR_A;$('yearB').value=YEAR_B;
  $('scaleInfo').value=currentLayerLabel()+' · z'+map.getZoom();
 }
 map.on('zoomend',()=>{if($('scaleInfo')&&document.activeElement!==$('scaleInfo'))$('scaleInfo').value=currentLayerLabel()+' · z'+map.getZoom();});
@@ -244,6 +243,8 @@ $('importCsvFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)re
 $('importJsonFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data))throw new Error('Ожидался JSON-массив записей.');const valid=data.filter(x=>x&&typeof x==='object'&&x.place);if(!confirm('Импортировать '+valid.length+' записей? Существующие записи сохранятся.'))return;records=[...valid.map(x=>({...x,constraints:Array.isArray(x.constraints)?x.constraints:[]})),...records];persist();}catch(err){alert('Не удалось импортировать JSON: '+err.message);}finally{e.target.value='';};};
 
 renderRecords();
+map.fitBounds(regionBounds,{padding:[22,22]});
+runComparison();
 })();
 </script>
 </body></html>
