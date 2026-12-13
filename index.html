@@ -94,14 +94,17 @@ async function buildYearLayer(year){
  if(loadingYears[year]) return loadingYears[year];
  loadingYears[year]=(async()=>{
   const start=year+'-05-01T00:00:00Z',end=year+'-09-30T23:59:59Z';
-  const platformFilter=Number(year)<=2011?{platform:{eq:'landsat-5'}}:{platform:{in:['landsat-8','landsat-9']}};
-  const search={collections:['landsat-c2-l2'],bbox:[34.75,52.05,38.15,53.85],datetime:start+'/'+end,query:{'eo:cloud_cover':{lt:50},...platformFilter},limit:500};
+  const platforms=Number(year)<=2011?['landsat-5']:['landsat-8','landsat-9'];
+  const platformFilter=platforms.length===1
+   ?{op:'=',args:[{property:'platform'},platforms[0]]}
+   :{op:'or',args:platforms.map(platform=>({op:'=',args:[{property:'platform'},platform]}))};
+  const search={collections:['landsat-c2-l2'],bbox:[34.75,52.05,38.15,53.85],datetime:start+'/'+end,filter:{op:'and',args:[{op:'<',args:[{property:'eo:cloud_cover'},50]},platformFilter]},'filter-lang':'cql2-json',limit:500};
   const check=await fetch(STAC_API+'/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(search)});
-  if(!check.ok)throw new Error('Проверка каталога Landsat '+year+' завершилась ошибкой (HTTP '+check.status+')');
+  if(!check.ok){const detail=(await check.text()).slice(0,240);throw new Error('Проверка каталога Landsat '+year+' завершилась ошибкой (HTTP '+check.status+'): '+detail);}
   const checked=await check.json();
   if(!Array.isArray(checked.features)||checked.features.length===0)throw new Error('В каталоге не найдено подходящих сцен Landsat '+year+' для Орловской области и выбранного сезона.');
   const reg=await fetch(PC_DATA+'/mosaic/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(search)});
-  if(!reg.ok) throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+')');
+  if(!reg.ok){const detail=(await reg.text()).slice(0,300);throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+'): '+detail);}
   const registered=await reg.json();
   const tilejsonUrl=registered.links?.find(x=>x.rel==='tilejson')?.href;
   if(!tilejsonUrl||!registered.searchid) throw new Error('Архив '+year+' не вернул адрес мозаики');
