@@ -33,10 +33,10 @@ const $=id=>document.getElementById(id);
 const school={name:"МБОУ СОШ № 45 имени Д. И. Блынского",coords:[53.0002,36.1290],address:"Орёл, улица Дмитрия Блынского, 6"};
 const regionBounds=L.latLngBounds([52.05,34.75],[53.85,38.15]);
 const map=L.map('map',{center:school.coords,zoom:15,minZoom:6,maxZoom:19,zoomControl:true,preferCanvas:true,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
-map.createPane('year24Pane');map.getPane('year24Pane').style.zIndex=350;
+map.createPane('archivePane');map.getPane('archivePane').style.zIndex=250;
 map.createPane('labelsPane');map.getPane('labelsPane').style.zIndex=460;map.getPane('labelsPane').style.pointerEvents='none';
-const base16=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{minZoom:6,maxZoom:19,maxNativeZoom:14,opacity:.88});
-const layer24=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{pane:'year24Pane',minZoom:6,maxZoom:19,maxNativeZoom:14,opacity:.88});
+const base16=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:.48});
+const layer24=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{pane:'archivePane',minZoom:6,maxZoom:14,maxNativeZoom:14,opacity:.48});
 const detailLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{minZoom:1,maxZoom:19,maxNativeZoom:19});
 const labelsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.95});
 const roadsLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{pane:'labelsPane',minZoom:1,maxZoom:19,maxNativeZoom:19,opacity:.85});
@@ -68,7 +68,10 @@ function renderSiteList(){$('siteList').innerHTML=sites.map((s,i)=>'<button clas
 function fillPlaces(){const old=$('place').value;$('place').innerHTML=sites.map(s=>'<option>'+esc(s.name)+'</option>').join('');if(sites.some(s=>s.name===old))$('place').value=old;}
 function selectSite(i){selected=i;map.flyTo(sites[i].coords,15,{duration:.7});addSites();renderSiteList();$('place').value=sites[i].name;}
 detailLayer.addTo(map);labelsLayer.addTo(map);roadsLayer.addTo(map);
-function setYear(year){if(map.hasLayer(base16))map.removeLayer(base16);if(map.hasLayer(layer24))map.removeLayer(layer24);if(year==='2016')base16.addTo(map);else layer24.addTo(map);$('year16Btn').classList.toggle('active',year==='2016');$('year24Btn').classList.toggle('active',year==='2024');$('layerCaption').textContent='Детальная спутниковая основа · архивная мозаика Sentinel‑2 · '+year;$('mapState').textContent='Детальная основа + архивная мозаика Sentinel‑2: '+year;setTimeout(()=>map.invalidateSize(),80);}
+let selectedYear='2016';
+function syncArchiveLayer(){const archive=selectedYear==='2016'?base16:layer24;const other=selectedYear==='2016'?layer24:base16;if(map.hasLayer(other))map.removeLayer(other);if(map.getZoom()<=14){if(!map.hasLayer(archive))archive.addTo(map);$('layerCaption').textContent='Детальная основа Esri + архив Sentinel‑2 · '+selectedYear+' · обзорный масштаб';$('mapState').textContent='Архивный слой '+selectedYear+' показан в исходном диапазоне масштаба.';}else{if(map.hasLayer(archive))map.removeLayer(archive);$('layerCaption').textContent='Детальная спутниковая основа Esri · архив '+selectedYear+' скрыт выше исходного масштаба';$('mapState').textContent='Детальный режим: без растягивания архивных пикселей Sentinel‑2.';}}
+function setYear(year){selectedYear=year;syncArchiveLayer();$('year16Btn').classList.toggle('active',year==='2016');$('year24Btn').classList.toggle('active',year==='2024');setTimeout(()=>map.invalidateSize(),80);}
+map.on('zoomend',syncArchiveLayer);
 $('year16Btn').onclick=()=>setYear('2016');$('year24Btn').onclick=()=>setYear('2024');
 map.on('mousemove',e=>{$('coordsRead').textContent=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);});
 map.on('click',e=>{if(measuring)addMeasurePoint(e.latlng);});
