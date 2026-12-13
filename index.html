@@ -103,8 +103,11 @@ async function buildYearLayer(year){
   if(!check.ok){const detail=(await check.text()).slice(0,240);throw new Error('Проверка каталога Landsat '+year+' завершилась ошибкой (HTTP '+check.status+'): '+detail);}
   const checked=await check.json();
   if(!Array.isArray(checked.features)||checked.features.length===0)throw new Error('В каталоге не найдено подходящих сцен Landsat '+year+' для Орловской области и выбранного сезона.');
-  const reg=await fetch(PC_DATA+'/mosaic/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(search)});
-  if(!reg.ok){const detail=(await reg.text()).slice(0,300);throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+'): '+detail);}
+  // STAC Search uses "filter-lang"; the Planetary Computer mosaic API expects "filterLang".
+  // Keep the request payloads separate because the two endpoints use different parameter names.
+  const mosaicSearch={collections:search.collections,bbox:search.bbox,datetime:search.datetime,filter:search.filter,filterLang:'cql2-json'};
+  const reg=await fetch(PC_DATA+'/mosaic/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mosaicSearch)});
+  if(!reg.ok){const detail=(await reg.text()).slice(0,500);throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+'): '+detail);}
   const registered=await reg.json();
   const tilejsonUrl=registered.links?.find(x=>x.rel==='tilejson')?.href;
   if(!tilejsonUrl||!registered.searchid) throw new Error('Архив '+year+' не вернул адрес мозаики');
