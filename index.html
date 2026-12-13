@@ -15,7 +15,7 @@
 <body>
 <header class="top"><div class="topline"><div class="brand">Учебно-исследовательский атлас · Орловская область</div><div class="status">LANDSAT · 2010 / 2024</div></div><div class="hero"><div><h1>Орёл: взгляд<br>из космоса</h1><p>Сравнение архивных спутниковых данных Landsat: 2010 и 2024 годы.</p></div></div></div></header>
 <main><section class="layout">
-<div class="mapcard"><div class="maphead"><div><strong>Спутниковая карта</strong><br><span id="layerCaption">Архив Landsat · загрузка сезонной мозаики</span></div><div class="maptools"><div class="mode-tabs"><label class="mode-caption" for="yearSelect">Год архива</label><select class="btn" id="yearSelect" aria-label="Выбрать год архива"></select><button class="btn" id="year24Btn">2024</button><button class="btn active" id="detailBtn">Детальная подложка</button></div><button class="btn" id="locateBtn">Моё положение</button><button class="btn" id="homeBtn">Вся область</button><button class="btn" id="fullBtn">На весь экран</button></div></div>
+<div class="mapcard"><div class="maphead"><div><strong>Спутниковая карта</strong><br><span id="layerCaption">Архив Landsat · загрузка сезонной мозаики</span></div><div class="maptools"><div class="mode-tabs"><label class="mode-caption" for="yearSelect">Год архива</label><select class="btn" id="yearSelect" aria-label="Выбрать год архива"></select><button class="btn" id="year24Btn">2024</button><button class="btn active" id="detailBtn">Детальная подложка</button><label class="mode-caption" for="archiveOpacity">Архив</label><input id="archiveOpacity" type="range" min="0" max="100" value="65" title="Прозрачность архивного снимка" style="width:92px;accent-color:#26382d"></div><button class="btn" id="locateBtn">Моё положение</button><button class="btn" id="homeBtn">Вся область</button><button class="btn" id="fullBtn">На весь экран</button></div></div>
 <div id="map" data-mode="detail" data-left-label=""></div><div class="mapfoot"><span>Архив Landsat: около 30 м/пиксель. Детальная подложка — современная съёмка Esri.</span><span id="mapState">Карта готова · <span class="coordread" id="coordsRead">—</span></span></div></div>
 <aside class="side">
 <div class="panel"><div class="eyebrow">02 · Навигация</div><h2>Участки наблюдения</h2><p>Точки — предварительные визуальные кандидаты для проверки, а не установленные результаты изменений.</p><div class="site-list" id="siteList"></div></div>
@@ -97,7 +97,7 @@ async function buildYearLayer(year){
   if(!tj.ok) throw new Error('Не удалось получить тайлы Landsat '+year);
   const tileData=await tj.json();
   if(!tileData.tiles?.[0]) throw new Error('Сервис не вернул тайлы Landsat '+year);
-  const layer=L.tileLayer(tileData.tiles[0],{pane:'archivePane',minZoom:6,maxZoom:19,maxNativeZoom:13,opacity:.82,attribution:'Landsat Collection 2 · USGS / NASA · Microsoft Planetary Computer'});
+  const layer=L.tileLayer(tileData.tiles[0],{pane:'archivePane',minZoom:6,maxZoom:19,maxNativeZoom:13,opacity:Number($('archiveOpacity').value)/100,attribution:'Landsat Collection 2 · USGS / NASA · Microsoft Planetary Computer'});
   archiveLayers[year]=layer;
   return layer;
  })();
@@ -125,6 +125,7 @@ async function setYear(year){
 }
 yearSelect.onchange=()=>setYear(yearSelect.value);$('year24Btn').onclick=()=>setYear('2024');
 $('detailBtn').onclick=()=>{detailVisible=!detailVisible;if(detailVisible){detailBase.addTo(map);$('detailBtn').classList.add('active');}else{map.removeLayer(detailBase);$('detailBtn').classList.remove('active');}};
+$('archiveOpacity').oninput=()=>Object.values(archiveLayers).forEach(layer=>layer.setOpacity(Number($('archiveOpacity').value)/100));
 map.on('mousemove',e=>{$('coordsRead').textContent=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);});
 map.on('click',e=>{if(measuring)addMeasurePoint(e.latlng);});
 $('locateBtn').onclick=()=>map.locate({setView:true,maxZoom:17});
