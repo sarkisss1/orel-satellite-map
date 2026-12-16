@@ -11,7 +11,50 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  verify-landsat:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Landsat catalog and mosaic registration for both years
+        run: |
+          node --input-type=module <<'NODE'
+          const stac = 'https://planetarycomputer.microsoft.com/api/stac/v1';
+          const data = 'https://planetarycomputer.microsoft.com/api/data/v1';
+          for (const year of ['2008', '2024']) {
+            const search = {
+              collections: ['landsat-c2-l2'],
+              bbox: [34.75, 52.05, 38.15, 53.85],
+              datetime: year + '-05-01T00:00:00Z/' + year + '-09-30T23:59:59Z',
+              filter: { op: '<', args: [{ property: 'eo:cloud_cover' }, 50] },
+              'filter-lang': 'cql2-json',
+              sortby: [{ field: 'eo:cloud_cover', direction: 'asc' }],
+              limit: 100
+            };
+            const response = await fetch(stac + '/search', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(search)
+            });
+            if (!response.ok) throw new Error(year + ': STAC search HTTP ' + response.status + ' ' + (await response.text()).slice(0, 500));
+            const result = await response.json();
+            const ids = (result.features || []).map(item => item.id).filter(Boolean).slice(0, 100);
+            if (!ids.length) throw new Error(year + ': no matching Landsat scenes in the target area and season');
+            console.log(year + ': STAC returned ' + ids.length + ' scenes; first scene ' + ids[0]);
+            const registration = await fetch(data + '/mosaic/register', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ collections: ['landsat-c2-l2'], ids })
+            });
+            if (!registration.ok) throw new Error(year + ': mosaic registration HTTP ' + registration.status + ' ' + (await registration.text()).slice(0, 1000));
+            const registered = await registration.json();
+            const tilejson = (registered.links || []).find(link => link.rel === 'tilejson');
+            if (!tilejson?.href || !(registered.searchid || registered.id)) {
+              throw new Error(year + ': registration response is missing tilejson or search ID: ' + JSON.stringify(registered));
+            }
+            console.log(year + ': mosaic registration OK; tilejson ' + tilejson.href);
+          }
+          NODE
   deploy:
+    needs: verify-landsat
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
