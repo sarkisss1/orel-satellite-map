@@ -105,7 +105,7 @@ async function buildYearLayer(year){
   if(!Array.isArray(checked.features)||checked.features.length===0)throw new Error('В каталоге не найдено подходящих сцен Landsat '+year+' для Орловской области и выбранного сезона.');
   // Передаём формат фильтра в том же имени параметра, которое использует
   // публичный Data API Planetary Computer: "filter-lang".
-  const mosaicSearch={collections:search.collections,bbox:search.bbox,datetime:search.datetime,filter:search.filter,filterLang:'cql2-json'};
+  const mosaicSearch={collections:search.collections,bbox:search.bbox,datetime:search.datetime,filter:search.filter,'filter-lang':'cql2-json'};
   const reg=await fetch(PC_DATA+'/mosaic/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mosaicSearch)});
   if(!reg.ok){const detail=(await reg.text()).slice(0,500);throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+'): '+detail);}
   const registered=await reg.json();
