@@ -98,14 +98,17 @@ async function buildYearLayer(year){
   // 2008 — Landsat 5; 2024 — Landsat 8/9. Не добавляем
   // лишний фильтр по platform: он не нужен для этих временных окон.
   const cloudFilter={op:'<',args:[{property:'eo:cloud_cover'},50]};
-  const search={collections:['landsat-c2-l2'],bbox:[34.75,52.05,38.15,53.85],datetime:start+'/'+end,filter:cloudFilter,'filter-lang':'cql2-json',limit:500};
+  const search={collections:['landsat-c2-l2'],bbox:[34.75,52.05,38.15,53.85],datetime:start+'/'+end,filter:cloudFilter,'filter-lang':'cql2-json',sortby:[{field:'eo:cloud_cover',direction:'asc'}],limit:100};
   const check=await fetch(STAC_API+'/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(search)});
   if(!check.ok){const detail=(await check.text()).slice(0,240);throw new Error('Проверка каталога Landsat '+year+' завершилась ошибкой (HTTP '+check.status+'): '+detail);}
   const checked=await check.json();
   if(!Array.isArray(checked.features)||checked.features.length===0)throw new Error('В каталоге не найдено подходящих сцен Landsat '+year+' для Орловской области и выбранного сезона.');
-  // Передаём формат фильтра в том же имени параметра, которое использует
-  // публичный Data API Planetary Computer: "filter-lang".
-  const mosaicSearch={collections:search.collections,bbox:search.bbox,datetime:search.datetime,filter:search.filter,'filter-lang':'cql2-json'};
+  // Сначала каталог отбирает реальные сцены по области, датам и облачности.
+  // В Data API передаём только точные ID этих сцен: так сервису не нужно
+  // повторно выполнять пространственный CQL-запрос при регистрации мозаики.
+  const sceneIds=checked.features.map(item=>item.id).filter(Boolean).slice(0,100);
+  if(!sceneIds.length)throw new Error('Каталог Landsat '+year+' вернул сцены без идентификаторов.');
+  const mosaicSearch={collections:['landsat-c2-l2'],ids:sceneIds};
   const reg=await fetch(PC_DATA+'/mosaic/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mosaicSearch)});
   if(!reg.ok){const detail=(await reg.text()).slice(0,500);throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+'): '+detail);}
   const registered=await reg.json();
