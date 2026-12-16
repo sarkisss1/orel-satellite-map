@@ -113,7 +113,8 @@ async function buildYearLayer(year){
   if(!reg.ok){const detail=(await reg.text()).slice(0,500);throw new Error('Не удалось зарегистрировать архив '+year+' (HTTP '+reg.status+'): '+detail);}
   const registered=await reg.json();
   const tilejsonUrl=registered.links?.find(x=>x.rel==='tilejson')?.href;
-  if(!tilejsonUrl||!registered.searchid) throw new Error('Архив '+year+' не вернул адрес мозаики');
+  const searchId=registered.searchid||registered.id;
+  if(!tilejsonUrl||!searchId) throw new Error('Архив '+year+' не вернул адрес мозаики или идентификатор поиска');
   const infoResponse=await fetch(PC_DATA+'/mosaic/info?collection=landsat-c2-l2');
   if(!infoResponse.ok) throw new Error('Не удалось получить настройки отображения Landsat');
   const info=await infoResponse.json();
